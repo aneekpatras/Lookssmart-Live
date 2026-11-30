@@ -246,6 +246,7 @@ function DealMarqueeCard({ deal, duplicate }: { deal: MarqueeDeal; duplicate: bo
                 bundledServices: deal.bundled_services,
                 originalPrice: deal.original_price,
                 dealPrice: deal.deal_price,
+              dealImageUrl: deal.image_url,
               }}
             >
               <Plus className="size-3.5" aria-hidden="true" /> Add

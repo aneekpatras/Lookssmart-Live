@@ -135,6 +135,7 @@ export function DealCard({ deal, onViewDetails }: DealCardProps) {
               bundledServices: deal.bundled_services,
               originalPrice: deal.original_price,
               dealPrice: deal.deal_price,
+              dealImageUrl: deal.image_url,
             }}
           >
             <Plus className="size-4" aria-hidden="true" />

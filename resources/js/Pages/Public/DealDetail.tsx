@@ -144,6 +144,7 @@ export default function DealDetail({ deal, whatsapp }: DealDetailProps) {
                     bundledServices: deal.bundled_services,
                     originalPrice: deal.original_price,
                     dealPrice: deal.deal_price,
+                    dealImageUrl: deal.image_url,
                   }}
                 >
                   <Plus aria-hidden="true" /> Add to Cart

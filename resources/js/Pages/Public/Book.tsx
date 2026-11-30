@@ -208,6 +208,7 @@ export default function Book({ services, categories, deals, authUser, look, faqH
           claimedDeal.deal_price,
           claimedDeal.id,
           claimedDeal.title,
+          claimedDeal.image_url,
         ),
       );
     }
@@ -220,7 +221,7 @@ export default function Book({ services, categories, deals, authUser, look, faqH
         id: service.id,
         name: service.name,
         price: existing.get(service.id)?.price ?? service.price,
-        image_url: service.image_url,
+        image_url: existing.get(service.id)?.image_url ?? service.image_url,
       })),
     );
   }, [selected, services, claimedDeal]);
@@ -336,6 +337,7 @@ export default function Book({ services, categories, deals, authUser, look, faqH
         deal.deal_price,
         deal.id,
         deal.title,
+        deal.image_url,
       ),
     );
     setSelected((current) => Array.from(new Set([...current, ...ids])));

@@ -44,6 +44,8 @@ export interface CartItem {
    * only ever changes how the drawer DISPLAYS them, never what `/book` actually receives). */
   deal_id?: number;
   deal_label?: string;
+  /** The deal's own image (its card thumbnail), shown for the grouped deal row instead of a service's. */
+  deal_image_url?: string | null;
 }
 
 /** A stored cart older than this is discarded, so abandoned items from an earlier visit can never
@@ -143,6 +145,7 @@ export type AddToCartInput =
       bundledServices: { id: number; name: string; price: string; image_url: string | null }[];
       originalPrice: string | null;
       dealPrice: string | null;
+      dealImageUrl?: string | null;
     };
 
 export function addToCart(
@@ -174,6 +177,7 @@ export function addToCart(
       input.dealPrice,
       input.dealId,
       input.label,
+      input.dealImageUrl,
     ),
   );
   notifyCartAdded(input.label, 'deal');
@@ -228,19 +232,49 @@ export function dealBundleToCartItems(
   dealPrice: string | null,
   dealId: number,
   dealLabel: string,
+  dealImageUrl?: string | null,
 ): CartItem[] {
-  const original = originalPrice ? Number(originalPrice) : null;
-  const discounted = dealPrice ? Number(dealPrice) : null;
-  const scale = original && original > 0 && discounted !== null ? discounted / original : null;
-
-  return bundledServices.map((service) => ({
-    id: service.id,
-    name: service.name,
-    price: scale !== null ? (Number(service.price) * scale).toFixed(2) : service.price,
-    original_price: scale !== null ? service.price : undefined,
-    image_url: service.image_url,
+  const meta = {
     deal_id: dealId,
     deal_label: dealLabel,
+    deal_image_url: dealImageUrl ?? null,
+  };
+  const dealCents = dealPrice !== null && dealPrice !== '' ? Math.round(Number(dealPrice) * 100) : NaN;
+  const origCents =
+    originalPrice !== null && originalPrice !== '' ? Math.round(Number(originalPrice) * 100) : NaN;
+  if (!Number.isFinite(dealCents) || bundledServices.length === 0) {
+    return bundledServices.map((service) => ({
+      id: service.id,
+      name: service.name,
+      price: service.price,
+      image_url: service.image_url,
+      ...meta,
+    }));
+  }
+
+  // Spread the deal's REAL advertised totals across the services in proportion to their catalog
+  // prices (remainder cents on the last item), so the grouped row always equals the deal card:
+  // sum(price) === deal_price and sum(original_price) === original_price — even when the deal's
+  // original price is not the plain sum of its services' prices (e.g. extras bundled in).
+  const weights = bundledServices.map((service) => Math.max(0, Number(service.price)) || 0);
+  const weightSum = weights.reduce((a, b) => a + b, 0);
+  const share = (total: number, i: number) =>
+    weightSum > 0 ? (total * (weights[i] ?? 0)) / weightSum : total / bundledServices.length;
+  const split = (total: number): number[] => {
+    const parts = bundledServices.map((_, i) => Math.round(share(total, i)));
+    parts[parts.length - 1] = (parts[parts.length - 1] ?? 0) + total - parts.reduce((a, b) => a + b, 0);
+    return parts;
+  };
+  const priceParts = split(dealCents);
+  const origParts = Number.isFinite(origCents) && origCents > dealCents ? split(origCents) : null;
+
+  return bundledServices.map((service, i) => ({
+    id: service.id,
+    name: service.name,
+    price: ((priceParts[i] ?? 0) / 100).toFixed(2),
+    original_price: origParts ? ((origParts[i] ?? 0) / 100).toFixed(2) : undefined,
+    image_url: service.image_url,
+    ...meta,
   }));
 }
 
@@ -282,7 +316,7 @@ export function groupCartRows(items: CartItem[]): CartRow[] {
       key,
       name: item.deal_label ?? item.name,
       price: Number(item.price),
-      image_url: item.image_url,
+      image_url: item.deal_id ? (item.deal_image_url ?? item.image_url) : item.image_url,
       ids: [item.id],
       hasDiscount: item.original_price !== undefined,
       originalSum: itemOriginal,
@@ -306,6 +340,7 @@ export function claimDealInCart(deal: {
   title: string;
   original_price: string | null;
   deal_price: string | null;
+  image_url?: string | null;
   bundled_services: { id: number; name: string; price: string; image_url: string | null }[];
 }): void {
   if (deal.bundled_services.length === 0) return;
@@ -316,6 +351,7 @@ export function claimDealInCart(deal: {
       deal.deal_price,
       deal.id,
       deal.title,
+      deal.image_url,
     ),
   );
 }
